@@ -9,7 +9,6 @@ dependencies = [
     "fastapi>=0.143.0",
     "httpx>=0.28.1",
     "jinja2>=3.1.6",
-    "pika<2",
     "psycopg[binary]>=3.3.6",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.3",
