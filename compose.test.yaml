@@ -1,0 +1,33 @@
+name: first-async-project-test
+services:
+  test-database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: test_async_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-U", "postgres", "-d", "test_async_db" ]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+    ports:
+      - "5435:5432"
+  test-migrate:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@test-database:5432/test_async_db
+    depends_on:
+      test-database:
+        condition: service_healthy
+    command: [ "/app/.venv/bin/alembic", "upgrade", "head" ]
+  test-cache:
+    image: redis:8
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    ports:
+      - "6381:6379"
