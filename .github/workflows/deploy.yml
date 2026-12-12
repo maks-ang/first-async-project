@@ -1,0 +1,42 @@
+name: Deploy
+
+on:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy over SSH
+        env:
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$SERVER_USER@$SERVER_HOST" '
+            set -e
+            cd ~/first-async-project
+            git pull --ff-only
+            docker compose -f compose.yaml -f compose.prod.yaml build application
+            docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+            docker compose -f compose.yaml -f compose.prod.yaml exec -T nginx nginx -s reload
+            docker image prune -f
+          '
+
+      - name: Check site
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: curl -fsS --retry 5 --retry-delay 5 "https://$SERVER_HOST/" -o /dev/null
